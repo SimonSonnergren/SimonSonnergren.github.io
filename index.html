@@ -24,15 +24,14 @@
 
     <nav class="tab-bar">
       <button class="tab" data-tab="home" aria-pressed="true">Home</button>
-      <button class="tab" data-tab="programs">Programs</button>
       <button class="tab" data-tab="history">History</button>
     </nav>
 
     <main class="app-main">
-      <!-- Home View -->
+      <!-- Home View (programs) -->
       <section id="view-home" class="view active">
         <div class="card">
-          <h2>Choose a Program</h2>
+          <h2>Programs</h2>
           <p class="subtitle">Tap a program to start logging your workout.</p>
           <div class="program-list" id="programListHome"></div>
         </div>
@@ -56,15 +55,6 @@
         </div>
       </section>
 
-      <!-- Programs View -->
-      <section id="view-programs" class="view">
-        <div class="page-header">
-          <h2>Programs</h2>
-          <button class="btn btn-outline" id="btnNewProgram">+ New Program</button>
-        </div>
-        <div class="program-list" id="programList"></div>
-      </section>
-
       <!-- Program Detail / Workout View -->
       <section id="view-workout" class="view">
         <div class="page-header">
@@ -76,13 +66,6 @@
           <button class="btn btn-outline" id="btnCancelWorkout">Cancel</button>
         </div>
         <div class="exercise-list" id="exerciseList"></div>
-        <div class="add-exercise-card card">
-          <h3>Add Exercise</h3>
-          <div class="form-row">
-            <input type="text" id="newExerciseName" placeholder="Exercise name" maxlength="40">
-            <button class="btn btn-small" id="btnAddExercise">Add</button>
-          </div>
-        </div>
       </section>
 
       <!-- History View -->
@@ -111,7 +94,7 @@
               <span>Kilograms (kg)</span>
             </label>
           </div>
-          <p class="hint">When off, weights are shown in pounds (lbs).</p>
+          <p class="hint">Weights are stored in kilograms. Turn off to display in pounds.</p>
         </div>
         <div class="card">
           <h3>Data</h3>
@@ -133,37 +116,6 @@
   </div>
 
   <!-- Modals -->
-  <div class="modal-overlay hidden" id="modalOverlay">
-    <div class="modal" id="setModal">
-      <div class="modal-header">
-        <h3 id="modalExerciseTitle">Log Set</h3>
-        <button class="btn-close" id="btnCloseSetModal">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-row">
-          <label>Weight</label>
-          <div class="input-group">
-            <input type="number" id="setWeight" step="2.5" min="0" placeholder="0">
-            <span class="input-unit" id="setWeightUnit">lbs</span>
-          </div>
-        </div>
-        <div class="form-row">
-          <label>Reps</label>
-          <input type="number" id="setReps" step="1" min="0" placeholder="0">
-        </div>
-        <div class="form-row" style="display:flex; align-items:center; gap:8px;">
-          <label style="margin:0;">Completed</label>
-          <input type="checkbox" id="setCompleted" checked>
-        </div>
-        <div class="form-row hint" id="setPrevHint">Previous best: —</div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-outline" id="btnCancelSet">Cancel</button>
-        <button class="btn btn-primary" id="btnSaveSet">Save Set</button>
-      </div>
-    </div>
-  </div>
-
   <div class="modal-overlay hidden" id="confirmOverlay">
     <div class="modal" style="max-width:320px;">
       <div class="modal-header">

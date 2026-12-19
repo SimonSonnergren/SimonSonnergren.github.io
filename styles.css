@@ -365,11 +365,62 @@ body {
 .set-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 10px 12px;
   background: #f9fafb;
   border: 1px solid #e5e7eb;
   border-radius: 10px;
+}
+
+.set-row input[type="number"] {
+  padding: 6px 8px;
+  font-size: 1rem;
+  text-align: right;
+}
+
+.set-row input[data-action="edit-weight"] { width: 72px; }
+.set-row input[data-action="edit-reps"]  { width: 52px; }
+
+.set-unit {
+  font-size: 0.875rem;
+  color: #6b7280;
+  min-width: 22px;
+  text-align: right;
+}
+
+.set-done-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.set-done-label input {
+  width: 20px;
+  height: 20px;
+}
+
+.btn-delete-set {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #9ca3af;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btn-delete-set:active {
+  background: #f3f4f6;
+  color: #dc2626;
 }
 
 .set-row.done {
@@ -702,3 +753,32 @@ input[type="number"]:focus {
 input, select, textarea {
   font-size: 16px;
 }
+
+/* History detail */
+.history-item { cursor: pointer; }
+.history-item:hover { background: #fafbfc; }
+.history-arrow {
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+.history-detail {
+  border-top: 1px solid #e5e7eb;
+  padding-top: 10px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+  color: #4b5563;
+}
+.history-exercise { margin-bottom: 6px; }
+.history-exercise-name {
+  font-weight: 600;
+  color: #111827;
+  margin-bottom: 4px;
+}
+.history-set {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+}
+.history-set-weight { font-weight: 600; color: #111827; }
+.history-set-reps { color: #6b7280; }

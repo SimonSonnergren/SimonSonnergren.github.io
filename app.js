@@ -1,5 +1,6 @@
 /* FitTrack — Fitness tracking app
  * Runs entirely in the browser. All data is stored in localStorage.
+ * Weights are stored in kilograms internally.
  */
 
 (function () {
@@ -10,38 +11,34 @@
   // ------------------------------------------------------------
   const DEFAULT_PROGRAMS = [
     {
-      id: 'strength',
-      name: 'Strength Training',
-      description: 'Heavy compound lifts for maximal strength.',
+      id: 'push',
+      name: 'Push',
+      description: 'Big tits.',
+      exercises: [
+        { name: 'Bench Press' },
+        { name: 'Military Press' },
+        { name: 'Tricep Extention' },
+      ]
+    },
+    {
+      id: 'pull',
+      name: 'Pull',
+      description: 'Gorilla back. AAAHOOGA.',
+      exercises: [
+        { name: 'Deadlift' },
+        { name: 'Pull Up' },
+        { name: 'Bicep Curl' },
+        { name: 'Barbell Row' },
+      ]
+    },
+    {
+      id: 'legs',
+      name: 'Legs',
+      description: 'Annoying and tiresome',
       exercises: [
         { name: 'Squat' },
-        { name: 'Bench Press' },
-        { name: 'Deadlift' },
-        { name: 'Overhead Press' }
-      ]
-    },
-    {
-      id: 'hypertrophy',
-      name: 'Hypertrophy',
-      description: 'Moderate weight, higher reps for muscle growth.',
-      exercises: [
-        { name: 'Incline Dumbbell Press' },
-        { name: 'Lat Pulldown' },
-        { name: 'Leg Press' },
-        { name: 'Bicep Curl' },
-        { name: 'Tricep Extension' }
-      ]
-    },
-    {
-      id: 'circuit',
-      name: 'Circuit / Conditioning',
-      description: 'Lighter weight, high reps, minimal rest.',
-      exercises: [
-        { name: 'Kettlebell Swing' },
-        { name: 'Goblet Squat' },
-        { name: 'Push-up' },
-        { name: 'Plank' },
-        { name: 'Jump Rope' }
+        { name: 'Romanian Deadlift' },
+        { name: 'Lounges' },
       ]
     }
   ];
@@ -55,7 +52,7 @@
     activeProgramId: null,  // currently viewed program
     activeWorkout: null,    // in-progress workout { programId, programName, startedAt, exercises: [] }
     settings: {
-      unitKg: false
+      unitKg: true          // default unit is kilograms
     }
   };
 
@@ -64,17 +61,14 @@
   // ------------------------------------------------------------
   const els = {
     viewHome: document.getElementById('view-home'),
-    viewPrograms: document.getElementById('view-programs'),
     viewWorkout: document.getElementById('view-workout'),
     viewHistory: document.getElementById('view-history'),
     viewSettings: document.getElementById('view-settings'),
 
     tabHome: document.querySelector('.tab[data-tab="home"]'),
-    tabPrograms: document.querySelector('.tab[data-tab="programs"]'),
     tabHistory: document.querySelector('.tab[data-tab="history"]'),
 
     programListHome: document.getElementById('programListHome'),
-    programList: document.getElementById('programList'),
     quickStatsCard: document.getElementById('quickStatsCard'),
     statTotalWorkouts: document.getElementById('statTotalWorkouts'),
     statTotalSets: document.getElementById('statTotalSets'),
@@ -85,25 +79,11 @@
     btnBackToPrograms: document.getElementById('btnBackToPrograms'),
     btnCompleteWorkout: document.getElementById('btnCompleteWorkout'),
     btnCancelWorkout: document.getElementById('btnCancelWorkout'),
-    newExerciseName: document.getElementById('newExerciseName'),
-    btnAddExercise: document.getElementById('btnAddExercise'),
 
     historyList: document.getElementById('historyList'),
     btnClearHistory: document.getElementById('btnClearHistory'),
 
-    // Modals
-    modalOverlay: document.getElementById('modalOverlay'),
-    setModal: document.getElementById('setModal'),
-    modalExerciseTitle: document.getElementById('modalExerciseTitle'),
-    setWeight: document.getElementById('setWeight'),
-    setReps: document.getElementById('setReps'),
-    setCompleted: document.getElementById('setCompleted'),
-    setPrevHint: document.getElementById('setPrevHint'),
-    setWeightUnit: document.getElementById('setWeightUnit'),
-    btnCloseSetModal: document.getElementById('btnCloseSetModal'),
-    btnCancelSet: document.getElementById('btnCancelSet'),
-    btnSaveSet: document.getElementById('btnSaveSet'),
-
+    // Confirm modal
     confirmOverlay: document.getElementById('confirmOverlay'),
     confirmTitle: document.getElementById('confirmTitle'),
     confirmMessage: document.getElementById('confirmMessage'),
@@ -120,7 +100,6 @@
 
     // Toasts / misc
     toast: document.getElementById('toast'),
-    btnNewProgram: document.getElementById('btnNewProgram'),
     btnSettings: document.getElementById('btnSettings'),
     btnHistory: document.getElementById('btnHistory')
   };
@@ -134,43 +113,31 @@
     if (view) view.classList.add('active');
 
     // Update tab bar
-    [els.tabHome, els.tabPrograms, els.tabHistory].forEach(t => t.setAttribute('aria-pressed', 'false'));
+    [els.tabHome, els.tabHistory].forEach(t => t.setAttribute('aria-pressed', 'false'));
     const tabMap = {
       'view-home': els.tabHome,
-      'view-programs': els.tabPrograms,
       'view-history': els.tabHistory
     };
     if (tabMap[id]) tabMap[id].setAttribute('aria-pressed', 'true');
   }
 
-  function formatWeight(value, unitKg) {
-    const kg = unitKg ? value : value * 0.453592;
-    const lbs = unitKg ? value / 0.453592 : value;
+  function toStorageKg(value, unitKg) {
+    return unitKg ? value : value * 0.453592;
+  }
+
+  function fromStorageKg(kg, unitKg) {
+    return unitKg ? kg : kg / 0.453592;
+  }
+
+  function formatWeight(kg, unitKg) {
     return unitKg
       ? kg.toFixed(1) + ' kg'
-      : lbs.toFixed(1) + ' lbs';
-  }
-
-  function parseWeight(displayValue, unitKg) {
-    const num = parseFloat(displayValue);
-    if (isNaN(num)) return 0;
-    return unitKg ? num : num / 0.453592; // store internally in kg? No—store as entered unit.
-  }
-
-  // We store weight exactly as entered and track the unit used at entry time.
-  function displayWeight(storedKg, unitKg) {
-    if (unitKg) return storedKg.toFixed(1) + ' kg';
-    return (storedKg / 0.453592).toFixed(1) + ' lbs';
+      : (kg / 0.453592).toFixed(1) + ' lbs';
   }
 
   function formatDate(ts) {
     const d = new Date(ts);
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  }
-
-  function formatDateShort(ts) {
-    const d = new Date(ts);
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   }
 
   function toast(msg) {
@@ -214,7 +181,7 @@
         const parsed = JSON.parse(raw);
         state = { ...state, ...parsed };
         // ensure nested defaults
-        state.settings = state.settings || { unitKg: false };
+        state.settings = { unitKg: true, ...(state.settings || {}) };
       } else {
         state.programs = DEFAULT_PROGRAMS.map(p => ({ ...p, exercises: [...p.exercises] }));
       }
@@ -227,14 +194,13 @@
       state.programs = DEFAULT_PROGRAMS.map(p => ({ ...p, exercises: [...p.exercises] }));
     }
     els.unitKg.checked = !!state.settings.unitKg;
-    els.setWeightUnit.textContent = state.settings.unitKg ? 'kg' : 'lbs';
   }
 
   // ------------------------------------------------------------
   // Rendering
   // ------------------------------------------------------------
-  function renderPrograms(containerId, clickable) {
-    const container = document.getElementById(containerId);
+  function renderPrograms() {
+    const container = els.programListHome;
     container.innerHTML = '';
 
     state.programs.forEach(program => {
@@ -252,16 +218,13 @@
         </div>
       `;
 
-      if (clickable) {
-        card.onclick = () => startWorkout(program);
-      }
-
+      card.onclick = () => startWorkout(program);
       container.appendChild(card);
     });
   }
 
   function renderHome() {
-    renderPrograms('programListHome', true);
+    renderPrograms();
 
     // Quick stats
     const totalWorkouts = state.workouts.length;
@@ -271,11 +234,7 @@
     els.statTotalWorkouts.textContent = totalWorkouts;
     els.statTotalSets.textContent = totalSets;
     els.statLastWorkout.textContent = last ? formatDate(last.startedAt) : '—';
-    els.quickStatsCard.style.display = state.workouts.length > 0 ? 'block' : 'block';
-  }
-
-  function renderProgramList() {
-    renderPrograms('programList', true);
+    els.quickStatsCard.style.display = state.workouts.length > 0 ? 'block' : 'none';
   }
 
   function renderWorkout() {
@@ -285,23 +244,28 @@
     els.workoutTitle.textContent = workout.programName;
     els.exerciseList.innerHTML = '';
 
+    const unitKg = state.settings.unitKg;
+
     workout.exercises.forEach((ex, exIndex) => {
       const card = document.createElement('div');
       card.className = 'exercise-card';
 
       const setRows = ex.sets.map((set, setIndex) => {
         const doneCls = set.completed ? 'done' : '';
+        const weightDisp = fromStorageKg(set.weight, unitKg);
         return `
           <div class="set-row ${doneCls}">
             <span class="set-number">Set ${setIndex + 1}</span>
-            <div class="set-values">
-              <span>${displayWeight(set.weight, state.settings.unitKg)}</span>
-              <span>× ${set.reps}</span>
-            </div>
-            <div class="set-actions">
-              <button class="icon-btn-small" data-action="edit-set" data-ex="${exIndex}" data-set="${setIndex}" title="Edit">&#9998;</button>
-              <button class="icon-btn-small" data-action="delete-set" data-ex="${exIndex}" data-set="${setIndex}" title="Delete">&#10006;</button>
-            </div>
+            <input type="number" data-action="edit-weight" data-ex="${exIndex}" data-set="${setIndex}"
+                   value="${weightDisp.toFixed(1)}" step="2.5" min="0">
+            <span class="set-unit">${unitKg ? 'kg' : 'lbs'}</span>
+            <input type="number" data-action="edit-reps" data-ex="${exIndex}" data-set="${setIndex}"
+                   value="${set.reps}" step="1" min="0">
+            <label class="set-done-label">
+              <input type="checkbox" data-action="toggle-done" data-ex="${exIndex}" data-set="${setIndex}" ${set.completed ? 'checked' : ''}>
+              Done
+            </label>
+            <button class="btn-delete-set" data-action="delete-set" data-ex="${exIndex}" data-set="${setIndex}" title="Delete set">&#10006;</button>
           </div>
         `;
       }).join('');
@@ -313,30 +277,16 @@
             <h3>${escapeHtml(ex.name)}</h3>
             <p class="exercise-meta">${ex.sets.length} set${ex.sets.length !== 1 ? 's' : ''} logged</p>
           </div>
-          <button class="icon-btn-small" data-action="add-set" data-ex="${exIndex}" title="Add set">+</button>
         </div>
         <div class="sets-list">
           ${setRows}
         </div>
-        <button class="btn-log-set" data-action="add-set" data-ex="${exIndex}">Log Set</button>
-        ${prevBest ? `<div class="hint" style="margin-top:8px;">Previous best: ${displayWeight(prevBest.weight, state.settings.unitKg)} × ${prevBest.reps}</div>` : ''}
+        <button class="btn-log-set" data-action="add-set" data-ex="${exIndex}">Add Set</button>
+        ${prevBest ? `<div class="hint" style="margin-top:8px;">Previous best: ${formatWeight(prevBest.weight, unitKg)} × ${prevBest.reps}</div>` : ''}
       `;
 
       els.exerciseList.appendChild(card);
     });
-
-    // Delegated click handlers for workout view
-    els.exerciseList.onclick = (e) => {
-      const btn = e.target.closest('[data-action]');
-      if (!btn) return;
-      const action = btn.getAttribute('data-action');
-      const exIndex = parseInt(btn.getAttribute('data-ex'), 10);
-      const setIndex = btn.getAttribute('data-set') !== null ? parseInt(btn.getAttribute('data-set'), 10) : null;
-
-      if (action === 'add-set') openSetModal(exIndex);
-      if (action === 'edit-set') openSetModal(exIndex, setIndex);
-      if (action === 'delete-set') deleteSet(exIndex, setIndex);
-    };
   }
 
   function renderHistory() {
@@ -347,19 +297,43 @@
       return;
     }
 
-    // Newest first
-    [...state.workouts].reverse().forEach(workout => {
+    const unitKg = state.settings.unitKg;
+    const reversed = [...state.workouts].reverse();
+
+    reversed.forEach((workout, i) => {
+      const widx = state.workouts.length - 1 - i;
       const totalSets = workout.exercises.reduce((sum, ex) => sum + ex.sets.filter(s => s.completed).length, 0);
+
+      const setsHtml = workout.exercises.map(ex => {
+        const completedSets = ex.sets.filter(s => s.completed);
+        if (completedSets.length === 0) return '';
+        return `
+          <div class="history-exercise">
+            <div class="history-exercise-name">${escapeHtml(ex.name)}</div>
+            ${completedSets.map((s, si) => `
+              <div class="history-set">
+                <span class="history-set-label">Set ${si + 1}</span>
+                <span class="history-set-weight">${formatWeight(s.weight, unitKg)}</span>
+                <span class="history-set-reps">× ${s.reps}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
+
+      const exerciseSummary = workout.exercises.map(ex => `${escapeHtml(ex.name)} (${ex.sets.filter(s => s.completed).length} set${ex.sets.filter(s => s.completed).length !== 1 ? 's' : ''})`).join(' • ');
+
       const item = document.createElement('div');
       item.className = 'history-item';
+      item.dataset.widx = widx;
       item.innerHTML = `
         <div class="history-header">
           <h3>${escapeHtml(workout.programName)}</h3>
+          <span class="history-arrow">▸</span>
           <span class="history-date">${formatDate(workout.startedAt)}</span>
         </div>
-        <div class="history-exercises">
-          ${workout.exercises.map(ex => `${escapeHtml(ex.name)} (${ex.sets.filter(s => s.completed).length} set${ex.sets.filter(s => s.completed).length !== 1 ? 's' : ''})`).join(' • ')}
-        </div>
+        <div class="history-exercises">${exerciseSummary}</div>
+        <div class="history-detail hidden">${setsHtml}</div>
         <div class="hint" style="margin-top:6px; font-size:0.8rem; color:#6b7280;">${totalSets} total set${totalSets !== 1 ? 's' : ''} logged</div>
       `;
       els.historyList.appendChild(item);
@@ -398,68 +372,36 @@
     return best;
   }
 
-  function openSetModal(exIndex, setIndex) {
+  function addSet(exIndex) {
     const workout = state.activeWorkout;
     const ex = workout.exercises[exIndex];
-    const existing = setIndex !== null ? ex.sets[setIndex] : null;
 
-    // Pre-fill with previous entry or previous best
+    // Pre-fill with the last set's values, or the previous best from history
     let weight = 0, reps = 0;
-    if (existing) {
-      weight = existing.weight;
-      reps = existing.reps;
-      els.setCompleted.checked = existing.completed !== false;
+    const lastSet = ex.sets[ex.sets.length - 1];
+    if (lastSet) {
+      weight = lastSet.weight;
+      reps = lastSet.reps;
     } else {
       const prev = getPreviousBest(ex.name);
       if (prev) {
         weight = prev.weight;
         reps = prev.reps;
       }
-      els.setCompleted.checked = true;
     }
 
-    els.modalExerciseTitle.textContent = setIndex !== null ? `Edit Set ${setIndex + 1}` : `Log Set — ${escapeHtml(ex.name)}`;
-    els.setWeight.value = weight;
-    els.setReps.value = reps;
-    els.setWeightUnit.textContent = state.settings.unitKg ? 'kg' : 'lbs';
-
-    // Store context on the modal for save
-    els.setModal.dataset.exIndex = exIndex;
-    els.setModal.dataset.setIndex = setIndex !== null ? setIndex : '';
-
-    els.modalOverlay.classList.remove('hidden');
-    els.setWeight.focus();
-  }
-
-  function closeSetModal() {
-    els.modalOverlay.classList.add('hidden');
-    els.setModal.dataset.exIndex = '';
-    els.setModal.dataset.setIndex = '';
-  }
-
-  function saveSet() {
-    const workout = state.activeWorkout;
-    const exIndex = parseInt(els.setModal.dataset.exIndex, 10);
-    const setIndexStr = els.setModal.dataset.setIndex;
-    const setIndex = setIndexStr === '' ? null : parseInt(setIndexStr, 10);
-
-    const weight = parseFloat(els.setWeight.value) || 0;
-    const reps = parseInt(els.setReps.value, 10) || 0;
-    const completed = els.setCompleted.checked;
-
-    const ex = workout.exercises[exIndex];
-    const setData = { weight, reps, completed, loggedAt: Date.now() };
-
-    if (setIndex !== null) {
-      ex.sets[setIndex] = setData;
-    } else {
-      ex.sets.push(setData);
-    }
-
+    ex.sets.push({ weight, reps, completed: true, loggedAt: Date.now() });
     save();
-    closeSetModal();
     renderWorkout();
-    toast('Set saved');
+
+    // Focus the new weight input so it can be adjusted immediately
+    const cards = els.exerciseList.querySelectorAll('.exercise-card');
+    const inputs = cards[exIndex] ? cards[exIndex].querySelectorAll('input[data-action="edit-weight"]') : null;
+    const last = inputs && inputs[inputs.length - 1];
+    if (last) {
+      last.focus();
+      last.select();
+    }
   }
 
   function deleteSet(exIndex, setIndex) {
@@ -467,20 +409,6 @@
     ex.sets.splice(setIndex, 1);
     save();
     renderWorkout();
-  }
-
-  function addCustomExercise() {
-    const name = els.newExerciseName.value.trim();
-    if (!name) return;
-    if (state.activeWorkout.exercises.some(e => e.name.toLowerCase() === name.toLowerCase())) {
-      toast('Exercise already added');
-      return;
-    }
-    state.activeWorkout.exercises.push({ name, sets: [] });
-    els.newExerciseName.value = '';
-    save();
-    renderWorkout();
-    toast('Exercise added');
   }
 
   function completeWorkout() {
@@ -529,9 +457,9 @@
   // ------------------------------------------------------------
   function toggleUnit(checked) {
     state.settings.unitKg = checked;
-    els.setWeightUnit.textContent = checked ? 'kg' : 'lbs';
     save();
     renderWorkout();
+    renderHistory();
   }
 
   function clearAllData() {
@@ -539,13 +467,11 @@
       state.programs = DEFAULT_PROGRAMS.map(p => ({ ...p, exercises: [...p.exercises] }));
       state.workouts = [];
       state.activeWorkout = null;
-      state.settings = { unitKg: false };
-      els.unitKg.checked = false;
-      els.setWeightUnit.textContent = 'lbs';
+      state.settings = { unitKg: true };
+      els.unitKg.checked = true;
       save();
       showView('view-home');
       renderHome();
-      renderProgramList();
       renderHistory();
       toast('All data cleared');
     });
@@ -580,13 +506,11 @@
         const imported = JSON.parse(e.target.result);
         if (!imported.programs || !Array.isArray(imported.workouts)) throw new Error('Invalid format');
         state = imported;
-        state.settings = state.settings || { unitKg: false };
+        state.settings = { unitKg: true, ...(imported.settings || {}) };
         els.unitKg.checked = !!state.settings.unitKg;
-        els.setWeightUnit.textContent = state.settings.unitKg ? 'kg' : 'lbs';
         save();
         showView('view-home');
         renderHome();
-        renderProgramList();
         renderHistory();
         toast('Data imported');
       } catch (err) {
@@ -602,7 +526,6 @@
   function initEvents() {
     // Tab navigation
     els.tabHome.onclick = () => { showView('view-home'); renderHome(); };
-    els.tabPrograms.onclick = () => { showView('view-programs'); renderProgramList(); };
     els.tabHistory.onclick = () => { showView('view-history'); renderHistory(); };
 
     // Header shortcuts
@@ -610,7 +533,7 @@
     els.btnSettings.onclick = () => { showView('view-settings'); };
 
     // Back buttons
-    els.btnBackToPrograms.onclick = () => { showView('view-programs'); renderProgramList(); };
+    els.btnBackToPrograms.onclick = () => { showView('view-home'); renderHome(); };
     els.btnBackSettings.onclick = () => { showView('view-home'); renderHome(); };
 
     // Program cards (home)
@@ -622,46 +545,53 @@
       if (program) startWorkout(program);
     };
 
-    // Program list
-    els.programList.onclick = (e) => {
-      const card = e.target.closest('.program-card');
-      if (!card) return;
-      const name = card.querySelector('h3').textContent;
-      const program = state.programs.find(p => p.name === name);
-      if (program) startWorkout(program);
-    };
-
-    // New program (custom blank program)
-    els.btnNewProgram.onclick = () => {
-      const name = prompt('Program name:');
-      if (!name) return;
-      state.programs.push({
-        id: 'custom-' + Date.now(),
-        name: name,
-        description: 'Custom program',
-        exercises: []
-      });
-      save();
-      renderProgramList();
-      renderHome();
-      toast('Program created');
-    };
-
     // Workout actions
     els.btnCompleteWorkout.onclick = completeWorkout;
     els.btnCancelWorkout.onclick = cancelWorkout;
-    els.btnAddExercise.onclick = addCustomExercise;
-    els.newExerciseName.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') addCustomExercise();
+
+    // Inline set editing: weight / reps / done (saved on change, no popup)
+    els.exerciseList.addEventListener('change', (e) => {
+      const input = e.target.closest('input[data-action]');
+      if (!input) return;
+      const workout = state.activeWorkout;
+      if (!workout) return;
+      const exIndex = parseInt(input.getAttribute('data-ex'), 10);
+      const setIndex = parseInt(input.getAttribute('data-set'), 10);
+      const setData = workout.exercises[exIndex].sets[setIndex];
+      const action = input.getAttribute('data-action');
+
+      if (action === 'edit-weight') {
+        setData.weight = toStorageKg(parseFloat(input.value) || 0, state.settings.unitKg);
+      } else if (action === 'edit-reps') {
+        setData.reps = parseInt(input.value, 10) || 0;
+      } else if (action === 'toggle-done') {
+        setData.completed = input.checked;
+      }
+      save();
     });
 
-    // Set modal
-    els.btnSaveSet.onclick = saveSet;
-    els.btnCancelSet.onclick = closeSetModal;
-    els.btnCloseSetModal.onclick = closeSetModal;
-    els.modalOverlay.onclick = (e) => {
-      if (e.target === els.modalOverlay) closeSetModal();
-    };
+    els.exerciseList.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action="add-set"], [data-action="delete-set"]');
+      if (!btn) return;
+      const exIndex = parseInt(btn.getAttribute('data-ex'), 10);
+      if (btn.dataset.action === 'add-set') {
+        addSet(exIndex);
+      } else {
+        const setIndex = parseInt(btn.getAttribute('data-set'), 10);
+        deleteSet(exIndex, setIndex);
+      }
+    });
+
+    // History: tap a workout to expand/collapse its set details
+    els.historyList.addEventListener('click', (e) => {
+      const item = e.target.closest('.history-item');
+      if (!item) return;
+      const detail = item.querySelector('.history-detail');
+      const isOpen = !detail.classList.contains('hidden');
+      detail.classList.toggle('hidden');
+      const arrow = item.querySelector('.history-arrow');
+      if (arrow) arrow.textContent = isOpen ? '▸' : '▾';
+    });
 
     // Confirm modal
     els.btnCloseConfirm.onclick = () => {
@@ -681,7 +611,6 @@
     // Close modals when pressing Escape
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closeSetModal();
         els.confirmOverlay.classList.add('hidden');
       }
     });
